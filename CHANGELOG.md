@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: only one call row and no totem slots – `GetTotemInfo` returns secret values to addons on 12.x clients; slots are now detected via `GetMultiCastTotemSpells`, known calls via `C_SpellBook.IsSpellInSpellBook` (same as Blizzard's bar)
+
 ## 1.0.0 – 2026-11-28
 
 - First version: three totem calls with four slots each, radio selection (works in combat)

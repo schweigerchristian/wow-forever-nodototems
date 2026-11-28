@@ -29,9 +29,13 @@ local pendingUpdate = false -- layout/attribute work deferred until combat ends
 
 local function msg(text) print("|cff33ff99NodoTotems:|r " .. text) end
 
+-- same check as Blizzard's totem bar (MultiCastSummonSpellButton_Update)
 local function spellKnown(id)
-  if IsPlayerSpell then return IsPlayerSpell(id) end
-  return IsSpellKnown and IsSpellKnown(id)
+  if not id then return false end
+  if C_SpellBook and C_SpellBook.IsSpellInSpellBook and Enum and Enum.SpellBookSpellBank then
+    return C_SpellBook.IsSpellInSpellBook(id, Enum.SpellBookSpellBank.Player, false) and true or false
+  end
+  return IsPlayerSpell and IsPlayerSpell(id) or false
 end
 
 local function spellName(id)
@@ -51,8 +55,10 @@ local function actionFor(page, slot)
   return (bar - 1) * BAR_SIZE + (page - 1) * PER_PAGE + slot
 end
 
+-- a slot is shown when you know at least one totem of that element.
+-- (GetTotemInfo is not used: on 12.x clients its values can be secret for addons.)
 local function slotAvailable(slot)
-  return GetTotemInfo(slot) and GetMultiCastTotemSpells(slot) ~= nil
+  return GetMultiCastTotemSpells(slot) ~= nil
 end
 
 local function projectionSpell()
