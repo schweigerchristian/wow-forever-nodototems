@@ -514,7 +514,10 @@ ev:SetScript("OnEvent", function(_, event, arg)
     if pendingUpdate then applyStyle(); applyBlizzardBar() end
 
   elseif event == "PLAYER_ENTERING_WORLD" then
+    -- spell book and totem data are complete only from here on (not yet at PLAYER_LOGIN)
+    applyStyle()
     applyBlizzardBar()
+    C_Timer.After(1, function() applyStyle() end)
 
   elseif event == "SPELLS_CHANGED" or event == "UPDATE_MULTI_CAST_ACTIONBAR" then
     updateLayout()
@@ -527,15 +530,102 @@ end)
 ---------------------------------------------------------------------------
 -- Slash commands
 ---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- Diagnostics: what the client reports for calls, slots and actions
+---------------------------------------------------------------------------
+local function describe(...)
+  local n = select("#", ...)
+  local parts = {}
+  for i = 1, n do
+    local v = select(i, ...)
+    if issecretvalue and issecretvalue(v) then parts[#parts + 1] = "<secret>"
+    else parts[#parts + 1] = tostring(v) end
+  end
+  return n .. " value(s): " .. table.concat(parts, ", ")
+end
+
+local copyWin
+local function showCopyWindow(text)
+  if not copyWin then
+    copyWin = CreateFrame("Frame", "NodoTotemsCopyWindow", UIParent)
+    copyWin:SetSize(520, 360)
+    copyWin:SetPoint("CENTER")
+    copyWin:SetFrameStrata("DIALOG")
+    copyWin:SetMovable(true); copyWin:EnableMouse(true); copyWin:SetClampedToScreen(true)
+    copyWin:RegisterForDrag("LeftButton")
+    copyWin:SetScript("OnDragStart", copyWin.StartMoving)
+    copyWin:SetScript("OnDragStop", copyWin.StopMovingOrSizing)
+    local bg = copyWin:CreateTexture(nil, "BACKGROUND", nil, 0)
+    bg:SetAtlas("damagemeters-background"); bg:SetAllPoints(); bg:SetAlpha(0.95)
+    local hd = copyWin:CreateTexture(nil, "BACKGROUND", nil, 1)
+    hd:SetAtlas("ui-damagemeters-header-bar"); hd:SetHeight(HEADER)
+    hd:SetPoint("TOPLEFT"); hd:SetPoint("TOPRIGHT")
+    local t = copyWin:CreateFontString(nil, "OVERLAY", "GameFontNormalMed1")
+    t:SetPoint("TOPLEFT", 8, -9); t:SetText("NodoTotems Debug  |cffa89878(Ctrl+A, Ctrl+C)|r")
+    local x = CreateFrame("Button", nil, copyWin)
+    x:SetSize(18, 19); x:SetPoint("TOPRIGHT", -3, -5)
+    x:SetNormalAtlas("ui-questtrackerbutton-collapse-all")
+    x:SetPushedAtlas("ui-questtrackerbutton-collapse-all-pressed")
+    x:SetHighlightAtlas("ui-questtrackerbutton-red-highlight", "ADD")
+    x:SetScript("OnClick", function() copyWin:Hide() end)
+    local sf = CreateFrame("ScrollFrame", nil, copyWin, "UIPanelScrollFrameTemplate")
+    sf:SetPoint("TOPLEFT", 10, -HEADER - 4)
+    sf:SetPoint("BOTTOMRIGHT", -30, 10)
+    local eb = CreateFrame("EditBox", nil, sf)
+    eb:SetMultiLine(true); eb:SetAutoFocus(false)
+    eb:SetFontObject(ChatFontNormal)
+    eb:SetWidth(470)
+    eb:SetScript("OnEscapePressed", function() copyWin:Hide() end)
+    sf:SetScrollChild(eb)
+    copyWin.edit = eb
+  end
+  copyWin.edit:SetText(text)
+  copyWin:Show()
+  copyWin.edit:SetFocus()
+  copyWin.edit:HighlightText()
+end
+
+local function debugDump()
+  local out = { "NodoTotems " .. (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON, "Version") or "?")
+    .. "  |  " .. date("%Y-%m-%d %H:%M:%S") .. "  |  in combat: " .. tostring(InCombatLockdown()) }
+  local function try(label, fn, ...)
+    local res = { pcall(fn, ...) }
+    if res[1] then out[#out + 1] = label .. " -> " .. describe(select(2, unpack(res)))
+    else out[#out + 1] = label .. " -> ERROR " .. tostring(res[2]) end
+  end
+  local bar = C_ActionBar and C_ActionBar.GetMultiCastBarIndex
+  if bar then try("GetMultiCastBarIndex", bar) end
+  for page, id in ipairs(CALLS) do
+    try("call " .. page .. " (" .. id .. ") known", spellKnown, id)
+    if IsPlayerSpell then try("  IsPlayerSpell", IsPlayerSpell, id) end
+  end
+  for _, slot in ipairs(SLOTS) do
+    try("GetMultiCastTotemSpells(" .. slot .. ")", GetMultiCastTotemSpells, slot)
+    local action = actionFor(1, slot)
+    try("  action " .. action .. " texture", GetActionTexture, action)
+  end
+  try("Blizzard bar numActiveSlots", function() return MultiCastActionBarFrame and MultiCastActionBarFrame.numActiveSlots end)
+  for page, row in ipairs(rows) do
+    local shown = 0
+    for _, b in ipairs(row.slots) do if b:IsShown() then shown = shown + 1 end end
+    out[#out + 1] = "NodoTotems row " .. page .. ": shown=" .. tostring(row:IsShown()) .. ", slots shown=" .. shown
+  end
+  out[#out + 1] = "selected=" .. tostring(selectedPage()) .. ", cast spell=" .. tostring(castBtn:GetAttribute("spell"))
+    .. ", projection=" .. tostring(projectionBtn:GetAttribute("spell"))
+  showCopyWindow(table.concat(out, "\n"))
+end
+
 SLASH_NODOTOTEMS1 = "/nto"
 SLASH_NODOTOTEMS2 = "/nodototems"
 SlashCmdList.NODOTOTEMS = function(m)
   m = (m or ""):lower():match("^%s*(.-)%s*$")
   if m == "config" or m == "options" then
     openSettings()
+  elseif m == "debug" then
+    debugDump()
   elseif m == "" or m == "toggle" then
     setShown(not f:IsShown())
   else
-    msg("/nto (show/hide), /nto config")
+    msg("/nto (show/hide), /nto config, /nto debug")
   end
 end

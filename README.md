@@ -43,6 +43,7 @@ git clone https://github.com/schweigerchristian/wow-forever-nodototems.git NodoT
 | --- | --- |
 | `/nto` | Show / hide the window |
 | `/nto config` | Open the settings |
+| `/nto debug` | Copyable diagnostics (for bug reports) |
 
 ## How it works
 

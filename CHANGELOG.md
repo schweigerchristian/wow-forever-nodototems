@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: window built at PLAYER_LOGIN before spell book and totem data were ready; now rebuilt on PLAYER_ENTERING_WORLD
+- `/nto debug` opens a copyable diagnostics window
 - Fixed: only one call row and no totem slots – `GetTotemInfo` returns secret values to addons on 12.x clients; slots are now detected via `GetMultiCastTotemSpells`, known calls via `C_SpellBook.IsSpellInSpellBook` (same as Blizzard's bar)
 
 ## 1.0.0 – 2026-11-28
