@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: NodoTotems
+## Notes: All three totem calls at a glance; cast the selected one with a key
+## Notes-deDE: Alle drei Totem-Rufe auf einen Blick; den gewählten per Taste wirken
+## Author: Christian Schweiger
+## Version: 1.0.0
+## Category: Action Bars
+## IconTexture: Interface\Icons\Spell_Nature_ManaRegenTotem
+## SavedVariablesPerCharacter: NodoTotemsDB
+## X-License: MIT
+## X-Website: https://github.com/schweigerchristian/wow-forever-nodototems
+
+NodoTotems.lua

@@ -1,0 +1,7 @@
+<Bindings>
+  <!-- Options > Keybindings > AddOns. No header: Forever's list draws an addon header as an
+       empty gap, so the names themselves start with "NodoTotems:" (see NodoTotems.lua) -->
+  <Binding name="CLICK NodoTotemsCastButton:LeftButton" category="ADDONS"/>
+  <Binding name="CLICK NodoTotemsProjectionButton:LeftButton" category="ADDONS"/>
+  <Binding name="CLICK NodoTotemsRecallButton:LeftButton" category="ADDONS"/>
+</Bindings>
