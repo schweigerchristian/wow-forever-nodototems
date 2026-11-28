@@ -8,5 +8,6 @@
 ## IconTexture: Interface\Icons\Spell_Nature_ManaRegenTotem
 ## SavedVariablesPerCharacter: NodoTotemsDB
 ## X-License: MIT
+## X-Curse-Project-ID: 1838169
 
 NodoTotems.lua
