@@ -61,11 +61,31 @@ local function slotAvailable(slot)
   return GetMultiCastTotemSpells(slot) ~= nil
 end
 
-local function projectionSpell()
-  for _, name in ipairs(PROJECTION_NAMES) do
-    local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
-    if info and info.spellID and spellKnown(info.spellID) then return info.spellID end
+-- iterate the player's spell book: fn(spellID, name) for every spell
+local function forEachBookSpell(fn)
+  if not (C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines) then return end
+  local bank = Enum.SpellBookSpellBank.Player
+  for line = 1, C_SpellBook.GetNumSpellBookSkillLines() do
+    local info = C_SpellBook.GetSpellBookSkillLineInfo(line)
+    if info then
+      for slot = info.itemIndexOffset + 1, info.itemIndexOffset + info.numSpellBookItems do
+        local item = C_SpellBook.GetSpellBookItemInfo(slot, bank)
+        if item and item.spellID and item.name then
+          if fn(item.spellID, item.name) then return end
+        end
+      end
+    end
   end
+end
+
+local function projectionSpell()
+  local found
+  forEachBookSpell(function(id, name)
+    for _, want in ipairs(PROJECTION_NAMES) do
+      if name == want then found = id; return true end
+    end
+  end)
+  return found
 end
 
 ---------------------------------------------------------------------------
@@ -318,9 +338,8 @@ function refreshIcons()
   title:SetText(spellName(CALLS[sel]) or "NodoTotems")
 end
 
-local function updateLayout()
-  if InCombatLockdown() then pendingUpdate = true; return end
-  pendingUpdate = false
+local lastError
+local function doLayout()
 
   -- known calls only; keep a valid selection
   local known = {}
@@ -374,6 +393,18 @@ local function updateLayout()
   end
   f:SetSize(math.max(width, 190), -y + 6)
   refreshIcons()
+end
+
+local function updateLayout()
+  if InCombatLockdown() then pendingUpdate = true; return end
+  pendingUpdate = false
+  local ok, err = xpcall(doLayout, function(e) return tostring(e) .. "\n" .. (debugstack and debugstack(2, 6, 0) or "") end)
+  if not ok then
+    if lastError ~= err then msg("|cffff5555layout error:|r " .. tostring(err):match("^[^\n]*") .. "  (/nto debug for details)") end
+    lastError = err
+  else
+    lastError = nil
+  end
 end
 
 local function applyStyle()
@@ -610,6 +641,10 @@ local function debugDump()
     for _, b in ipairs(row.slots) do if b:IsShown() then shown = shown + 1 end end
     out[#out + 1] = "NodoTotems row " .. page .. ": shown=" .. tostring(row:IsShown()) .. ", slots shown=" .. shown
   end
+  forEachBookSpell(function(id, name)
+    if name:lower():find("totem") or name:lower():find("projec") then out[#out + 1] = "  book: " .. id .. " " .. name end
+  end)
+  out[#out + 1] = "last layout error: " .. tostring(lastError)
   out[#out + 1] = "selected=" .. tostring(selectedPage()) .. ", cast spell=" .. tostring(castBtn:GetAttribute("spell"))
     .. ", projection=" .. tostring(projectionBtn:GetAttribute("spell"))
   showCopyWindow(table.concat(out, "\n"))
