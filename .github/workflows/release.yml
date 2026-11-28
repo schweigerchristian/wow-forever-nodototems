@@ -1,11 +1,21 @@
 name: Release
 
 # On every push to main: if the version in NodoTotems.toc (repo root) has no release yet,
-# create tag vX.Y.Z and a GitHub release with the changelog section and the addon zip.
+# create tag vX.Y.Z and a GitHub release with the changelog section and the addon zip,
+# then upload the same zip to CurseForge (project id from "## X-Curse-Project-ID" in the .toc).
+#
+# Needs the repository secret CF_API_KEY (CurseForge > account > API tokens).
+# Run it by hand (Actions > Release > Run workflow) with "curseforge_only" to upload an
+# existing release to CurseForge again.
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      curseforge_only:
+        description: "Upload the current version to CurseForge even if the GitHub release exists"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -16,12 +26,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Read version
+      - name: Read .toc
         id: v
         run: |
-          version=$(sed -n 's/^## Version: *//p' NodoTotems.toc | tr -d '\r')
+          toc=NodoTotems.toc
+          version=$(sed -n 's/^## Version: *//p' "$toc" | tr -d '\r')
+          interface=$(sed -n 's/^## Interface: *//p' "$toc" | tr -d '\r' | cut -d, -f1 | tr -d ' ')
+          cfid=$(sed -n 's/^## X-Curse-Project-ID: *//p' "$toc" | tr -d '\r')
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "interface=$interface" >> "$GITHUB_OUTPUT"
+          echo "cfid=$cfid" >> "$GITHUB_OUTPUT"
 
       - name: Check if release exists
         id: exists
@@ -35,25 +50,68 @@ jobs:
           fi
 
       - name: Build zip and notes
-        if: steps.exists.outputs.skip == 'false'
+        id: build
+        if: steps.exists.outputs.skip == 'false' || inputs.curseforge_only
         run: |
           mkdir -p dist/NodoTotems
           cp NodoTotems.toc NodoTotems.lua Bindings.xml LICENSE dist/NodoTotems/
-          (cd dist && zip -r "../NodoTotems-${{ steps.v.outputs.version }}.zip" NodoTotems)
+          zip="NodoTotems-${{ steps.v.outputs.version }}.zip"
+          (cd dist && zip -r "../$zip" NodoTotems)
           awk -v v="${{ steps.v.outputs.version }}" '
             index($0, "## " v) == 1 { on=1; next }
             /^## / && on { exit }
             on { print }
           ' CHANGELOG.md > notes.md
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
           cat notes.md
 
-      - name: Create release
+      - name: Create GitHub release
         if: steps.exists.outputs.skip == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${{ steps.v.outputs.tag }}" \
-            "NodoTotems-${{ steps.v.outputs.version }}.zip" \
+            "${{ steps.build.outputs.zip }}" \
             --target "${{ github.sha }}" \
             --title "NodoTotems ${{ steps.v.outputs.version }}" \
             --notes-file notes.md
+
+      - name: Upload to CurseForge
+        if: (steps.exists.outputs.skip == 'false' || inputs.curseforge_only) && steps.v.outputs.cfid != ''
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+        run: |
+          if [ -z "$CF_API_KEY" ]; then
+            echo "::warning::CF_API_KEY secret is not set – skipping the CurseForge upload."
+            exit 0
+          fi
+          api=https://wow.curseforge.com/api
+
+          # Interface 16001 -> game version name 1.60.1
+          i="${{ steps.v.outputs.interface }}"
+          major=$(( i / 10000 )); minor=$(( (i / 100) % 100 )); patch=$(( i % 100 ))
+          want="$major.$minor.$patch"
+
+          curl -sf -H "X-Api-Token: $CF_API_KEY" "$api/game/version-types" > types.json
+          curl -sf -H "X-Api-Token: $CF_API_KEY" "$api/game/versions" > versions.json
+          typeid=$(jq -r '[.[] | select((.slug // "" | test("forever"; "i")) or (.name // "" | test("forever"; "i")))][0].id // empty' types.json)
+          if [ -z "$typeid" ]; then
+            echo "::error::No 'Forever' game version type on CurseForge. Types:"; jq -r '.[] | "\(.id) \(.name) \(.slug)"' types.json
+            exit 1
+          fi
+          verid=$(jq -r --argjson t "$typeid" --arg n "$want" '[.[] | select(.gameVersionTypeID == $t and .name == $n)][0].id // empty' versions.json)
+          if [ -z "$verid" ]; then
+            verid=$(jq -r --argjson t "$typeid" '[.[] | select(.gameVersionTypeID == $t)] | max_by(.id).id // empty' versions.json)
+            echo "::warning::No Forever version named $want, using the newest Forever version (id $verid)."
+          fi
+          echo "Forever type $typeid, game version $want -> id $verid"
+
+          jq -n --rawfile log notes.md --arg name "NodoTotems ${{ steps.v.outputs.version }}" --argjson v "$verid" \
+            '{changelog: $log, changelogType: "markdown", displayName: $name, gameVersions: [$v], releaseType: "release"}' > metadata.json
+
+          curl -sf -H "X-Api-Token: $CF_API_KEY" \
+            -F "metadata=<metadata.json;type=application/json" \
+            -F "file=@${{ steps.build.outputs.zip }}" \
+            "$api/projects/${{ steps.v.outputs.cfid }}/upload-file"
+          echo
+          echo "Uploaded ${{ steps.build.outputs.zip }} to CurseForge project ${{ steps.v.outputs.cfid }}."
