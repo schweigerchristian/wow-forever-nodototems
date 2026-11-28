@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 – 2026-11-28
 
 - Key bindings to cast each call directly and to select a call (also in combat); bound key shown on the call icon
 - Fixed: window built at PLAYER_LOGIN before spell book and totem data were ready; now rebuilt on PLAYER_ENTERING_WORLD
