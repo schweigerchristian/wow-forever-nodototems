@@ -36,6 +36,10 @@ git clone https://github.com/schweigerchristian/wow-forever-nodototems.git NodoT
 | NodoTotems: Cast selected totem call | Shift+T |
 | NodoTotems: Totemic Call (relocate totems) | Ctrl+T |
 | NodoTotems: Totemic Recall | Alt+T |
+| NodoTotems: Cast Call of the Elements / Ancestors / Spirits | – (casts that call directly) |
+| NodoTotems: Select Call of the Elements / Ancestors / Spirits | – (only switches the active call) |
+
+The key bound to a call is shown on its icon.
 
 ## Commands
 

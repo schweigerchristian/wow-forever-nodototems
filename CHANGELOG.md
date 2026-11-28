@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Key bindings to cast each call directly and to select a call (also in combat); bound key shown on the call icon
 - Fixed: window built at PLAYER_LOGIN before spell book and totem data were ready; now rebuilt on PLAYER_ENTERING_WORLD
 - `/nto debug` opens a copyable diagnostics window
 - Fixed: slots never appeared – secure buttons were anchored to a texture ("Cannot anchor protected frames to regions"); they are now placed relative to the row frame

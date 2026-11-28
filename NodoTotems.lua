@@ -223,6 +223,9 @@ for page = 1, #CALLS do
   call:SetAttribute("spell", CALLS[page])
   iconTexture(call)
   call.icon:SetTexture(spellIcon(CALLS[page]))
+  call.hotkey = call:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
+  call.hotkey:SetPoint("TOPRIGHT", -1, -2)
+  call.hotkey:SetJustifyH("RIGHT")
   setTooltip(call, function() GameTooltip:SetSpellByID(CALLS[page]) end)
   row.call = call
 
@@ -515,6 +518,20 @@ close:SetScript("OnLeave", function() GameTooltip:Hide() end)
 _G["BINDING_NAME_CLICK NodoTotemsCastButton:LeftButton"] = "NodoTotems: Cast selected totem call"
 _G["BINDING_NAME_CLICK NodoTotemsProjectionButton:LeftButton"] = "NodoTotems: Totemic Call (relocate totems)"
 _G["BINDING_NAME_CLICK NodoTotemsRecallButton:LeftButton"] = "NodoTotems: Totemic Recall"
+local CALL_LABELS = { "Call of the Elements", "Call of the Ancestors", "Call of the Spirits" }
+for page, label in ipairs(CALL_LABELS) do
+  _G["BINDING_NAME_CLICK NodoTotemsCall" .. page .. ":LeftButton"] = "NodoTotems: Cast " .. label
+  _G["BINDING_NAME_CLICK NodoTotemsRadio" .. page .. ":LeftButton"] = "NodoTotems: Select " .. label
+end
+
+-- show the key bound to each call on its icon (like Blizzard's action bars)
+local function updateHotkeys()
+  for page, row in ipairs(rows) do
+    local key = GetBindingKey("CLICK NodoTotemsCall" .. page .. ":LeftButton")
+    local text = key and GetBindingText and GetBindingText(key, true) or key or ""
+    row.call.hotkey:SetText(text)
+  end
+end
 
 ---------------------------------------------------------------------------
 -- Events
@@ -527,6 +544,7 @@ ev:RegisterEvent("SPELLS_CHANGED")
 ev:RegisterEvent("UPDATE_MULTI_CAST_ACTIONBAR")
 ev:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
 ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+ev:RegisterEvent("UPDATE_BINDINGS")
 
 ev:SetScript("OnEvent", function(_, event, arg)
   if event == "ADDON_LOADED" and arg == ADDON then
@@ -555,10 +573,14 @@ ev:SetScript("OnEvent", function(_, event, arg)
     -- spell book and totem data are complete only from here on (not yet at PLAYER_LOGIN)
     applyStyle()
     applyBlizzardBar()
+    updateHotkeys()
     C_Timer.After(1, function() applyStyle() end)
 
   elseif event == "SPELLS_CHANGED" or event == "UPDATE_MULTI_CAST_ACTIONBAR" then
     updateLayout()
+
+  elseif event == "UPDATE_BINDINGS" then
+    updateHotkeys()
 
   elseif event == "ACTIONBAR_SLOT_CHANGED" then
     refreshIcons()

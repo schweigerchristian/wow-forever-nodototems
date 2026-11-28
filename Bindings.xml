@@ -4,4 +4,12 @@
   <Binding name="CLICK NodoTotemsCastButton:LeftButton" category="ADDONS"/>
   <Binding name="CLICK NodoTotemsProjectionButton:LeftButton" category="ADDONS"/>
   <Binding name="CLICK NodoTotemsRecallButton:LeftButton" category="ADDONS"/>
+  <!-- cast a call directly, whichever is selected -->
+  <Binding name="CLICK NodoTotemsCall1:LeftButton" category="ADDONS"/>
+  <Binding name="CLICK NodoTotemsCall2:LeftButton" category="ADDONS"/>
+  <Binding name="CLICK NodoTotemsCall3:LeftButton" category="ADDONS"/>
+  <!-- only select a call (works in combat), cast it with the first binding -->
+  <Binding name="CLICK NodoTotemsRadio1:LeftButton" category="ADDONS"/>
+  <Binding name="CLICK NodoTotemsRadio2:LeftButton" category="ADDONS"/>
+  <Binding name="CLICK NodoTotemsRadio3:LeftButton" category="ADDONS"/>
 </Bindings>
