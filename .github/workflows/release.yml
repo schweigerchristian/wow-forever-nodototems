@@ -1,0 +1,59 @@
+name: Release
+
+# On every push to main: if the version in NodoTotems.toc (repo root) has no release yet,
+# create tag vX.Y.Z and a GitHub release with the changelog section and the addon zip.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: v
+        run: |
+          version=$(sed -n 's/^## Version: *//p' NodoTotems.toc | tr -d '\r')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Check if release exists
+        id: exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${{ steps.v.outputs.tag }}" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build zip and notes
+        if: steps.exists.outputs.skip == 'false'
+        run: |
+          mkdir -p dist/NodoTotems
+          cp NodoTotems.toc NodoTotems.lua Bindings.xml LICENSE dist/NodoTotems/
+          (cd dist && zip -r "../NodoTotems-${{ steps.v.outputs.version }}.zip" NodoTotems)
+          awk -v v="${{ steps.v.outputs.version }}" '
+            index($0, "## " v) == 1 { on=1; next }
+            /^## / && on { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          cat notes.md
+
+      - name: Create release
+        if: steps.exists.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.v.outputs.tag }}" \
+            "NodoTotems-${{ steps.v.outputs.version }}.zip" \
+            --target "${{ github.sha }}" \
+            --title "NodoTotems ${{ steps.v.outputs.version }}" \
+            --notes-file notes.md
