@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 – 2026-11-28
+
+- Fixed: choosing a totem for a slot did nothing – the choice buttons only listened to mouse-up, but with "cast on key down" (the default) the secure template acts on mouse-down
+
 ## 1.1.1 – 2026-11-28
 
 - Author is now Nodormi (`.toc`, license); removed the website link from the `.toc`

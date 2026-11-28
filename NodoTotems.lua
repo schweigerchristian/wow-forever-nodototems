@@ -271,10 +271,14 @@ local function flyoutButton(i)
   local b = flyout.buttons[i]
   if b then return b end
   b = CreateFrame("Button", "NodoTotemsFlyoutButton" .. i, flyout, "SecureActionButtonTemplate")
-  b:RegisterForClicks("AnyUp")
+  -- both: the secure template acts on key-down when the ActionButtonUseKeyDown CVar is set (default)
+  b:RegisterForClicks("AnyDown", "AnyUp")
   b:SetAttribute("type", "multispell")
   iconTexture(b)
-  b:HookScript("PostClick", function() C_Timer.After(0, function() if not InCombatLockdown() then flyout:Hide() end end) end)
+  b:HookScript("PostClick", function(_, _, down)
+    if down then return end -- hide once, after the release
+    C_Timer.After(0, function() if not InCombatLockdown() then flyout:Hide() end end)
+  end)
   setTooltip(b, function(self)
     if self.spellId and self.spellId > 0 then GameTooltip:SetSpellByID(self.spellId)
     else GameTooltip:SetText(EMPTY_SLOT or "Empty") end
