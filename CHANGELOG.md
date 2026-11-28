@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 – 2026-11-28
+
+- Author is now Nodormi (`.toc`, license); removed the website link from the `.toc`
+
 ## 1.1.0 – 2026-11-28
 
 - Key bindings to cast each call directly and to select a call (also in combat); bound key shown on the call icon

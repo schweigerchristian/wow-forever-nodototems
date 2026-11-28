@@ -62,4 +62,4 @@ Please open an [issue](../../issues).
 
 ## License
 
-[MIT](LICENSE) © Christian Schweiger
+[MIT](LICENSE) © Nodormi
