@@ -13,7 +13,9 @@ local RECALL    = (TOTEM_MULTI_CAST_RECALL_SPELLS or { 36936 })[1]
 local SLOTS     = SHAMAN_TOTEM_PRIORITIES or { 2, 1, 3, 4 } -- earth, fire, water, air
 local PER_PAGE  = 4
 local BAR_SIZE  = NUM_ACTIONBAR_BUTTONS or 12
-local PROJECTION_NAMES = { "Totemic Projection", "Totemprojektion" }
+-- relocates your totems; in WoW Forever it is called "Totemic Call" (spell 437009)
+local PROJECTION_IDS = { 437009 }
+local PROJECTION_NAMES = { "Totemic Call", "Totemic Projection", "Totemprojektion" }
 
 local HEADER = 32
 local TOTEMBAR_TEX = "Interface\\Buttons\\UI-TotemBar"
@@ -79,6 +81,7 @@ local function forEachBookSpell(fn)
 end
 
 local function projectionSpell()
+  for _, id in ipairs(PROJECTION_IDS) do if spellKnown(id) then return id end end
   local found
   forEachBookSpell(function(id, name)
     for _, want in ipairs(PROJECTION_NAMES) do
@@ -363,28 +366,32 @@ local function doLayout()
       row:SetPoint("TOPLEFT", f, "TOPLEFT", 2, y)
       row:SetPoint("TOPRIGHT", f, "TOPRIGHT", -2, y)
       row:SetHeight(rowH)
+      -- protected buttons may only be anchored to frames, never to regions (textures):
+      -- every button is placed relative to the row frame, the separator follows the call button
+      local x = 6 + 16 + 6
       row.call:SetSize(size, size)
       row.call:ClearAllPoints()
-      row.call:SetPoint("LEFT", row.radio, "RIGHT", 6, 0)
+      row.call:SetPoint("LEFT", row, "LEFT", x, 0)
+      x = x + size + 5
       row.sep:ClearAllPoints()
-      row.sep:SetPoint("LEFT", row.call, "RIGHT", 5, 0)
+      row.sep:SetPoint("LEFT", row, "LEFT", x, 0)
       row.sep:SetHeight(size - 4)
-      local prev, x = row.sep, 5
+      x = x + 1 + 5
       local count = 0
       for i, b in ipairs(row.slots) do
         b:SetAttribute("action", actionFor(page, b.slot))
         if slotAvailable(b.slot) then
           b:SetSize(size, size)
           b:ClearAllPoints()
-          b:SetPoint("LEFT", prev, "RIGHT", x, 0)
-          prev, x = b, gap
+          b:SetPoint("LEFT", row, "LEFT", x, 0)
+          x = x + size + gap
           b:Show()
           count = count + 1
         else
           b:Hide()
         end
       end
-      width = math.max(width, 6 + 16 + 6 + size + 11 + count * (size + gap) + 8)
+      width = math.max(width, x - gap + 8)
       row:Show()
       y = y - rowH
     else
@@ -506,7 +513,7 @@ close:SetScript("OnLeave", function() GameTooltip:Hide() end)
 -- no header: Forever's keybinding list draws an addon header as an empty gap,
 -- so every name starts with "NodoTotems:"
 _G["BINDING_NAME_CLICK NodoTotemsCastButton:LeftButton"] = "NodoTotems: Cast selected totem call"
-_G["BINDING_NAME_CLICK NodoTotemsProjectionButton:LeftButton"] = "NodoTotems: Totemic Projection"
+_G["BINDING_NAME_CLICK NodoTotemsProjectionButton:LeftButton"] = "NodoTotems: Totemic Call (relocate totems)"
 _G["BINDING_NAME_CLICK NodoTotemsRecallButton:LeftButton"] = "NodoTotems: Totemic Recall"
 
 ---------------------------------------------------------------------------
