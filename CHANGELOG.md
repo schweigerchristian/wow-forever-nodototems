@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 – 2026-11-29
+
+- No more radio buttons: right-click a call icon to make it the active call; the active call has a gold border, the others are dimmed (also in combat)
+- "Select call" key bindings work as before
+
 ## 1.4.3 – 2026-11-29
 
 - Press feedback like Blizzard's action buttons: the pressed frame shows on click and on key bindings (direct call bindings, and the selected call's button for "cast selected call")

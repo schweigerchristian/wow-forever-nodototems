@@ -7,7 +7,7 @@
 Shaman totem sets for **WoW Forever** (Interface 16001), styled like Blizzard's built-in damage meter.
 
 - All three totem calls at once (Call of the Elements, Ancestors, Spirits), each with its four totem slots
-- Radio button picks the active call – works in combat
+- Right-click a call icon to make it the active call (gold border) – works in combat
 - Key bindings: cast the selected call, Totemic Call (relocate totems), Totemic Recall
 - Right-click a slot to choose its totem (opens below the cursor by default, or at the cursor, above/below or beside the window – your choice), left-click to drop just that totem – also in combat
 - Replaces Blizzard's totem bar while active (optional)
@@ -53,7 +53,7 @@ The key bound to a call is shown on its icon.
 
 Everything that casts or changes totems uses Blizzard's secure templates
 (`SecureActionButtonTemplate` with `spell`, `action` and `multispell`, `SecureHandlerClickTemplate`
-for the radio buttons, and `SecureHandlerWrapScript` snippets that open and place the totem choice), so nothing gets blocked in combat. Blizzard's totem bar is hidden with the
+for selecting the active call, and `SecureHandlerWrapScript` snippets that open and place the totem choice), so nothing gets blocked in combat. Blizzard's totem bar is hidden with the
 game's own `alwaysBlocked` roleset tag, which doesn't taint Edit Mode; it comes back while Edit Mode is open.
 
 ## Bugs and feedback

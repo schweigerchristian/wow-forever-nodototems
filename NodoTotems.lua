@@ -1,5 +1,5 @@
 -- NodoTotems: shows all three totem calls (Elements / Ancestors / Spirits) at once,
--- lets you pick the active one with a radio button and cast it via key binding.
+-- lets you pick the active one (right-click its icon) and cast it via key binding.
 -- Built only from secure Blizzard mechanisms (SecureActionButton "spell", "action",
 -- "multispell" and SecureHandlerClick), so it works in combat without taint.
 
@@ -165,11 +165,11 @@ local projectionBtn = secureSpellButton("NodoTotemsProjectionButton")
 local recallBtn     = secureSpellButton("NodoTotemsRecallButton")
 recallBtn:SetAttribute("spell", RECALL)
 
--- protected owner that holds the selection; radios write to it in combat
+-- protected owner that holds the selection; the (hidden) select buttons write to it in combat
 local selector = CreateFrame("Frame", "NodoTotemsSelector", UIParent, "SecureHandlerBaseTemplate")
 
 ---------------------------------------------------------------------------
--- Rows: radio | call | 4 totem slots
+-- Rows: call | 4 totem slots
 ---------------------------------------------------------------------------
 local rows = {}
 local flyout -- forward
@@ -237,13 +237,11 @@ for page = 1, #CALLS do
 
   -- radio: secure click handler, also works in combat
   local radio = CreateFrame("CheckButton", "NodoTotemsRadio" .. page, row, "SecureHandlerClickTemplate")
-  radio:SetSize(16, 16)
-  radio:SetPoint("LEFT", 6, 0)
-  radio:SetNormalAtlas("common-radiobutton-circle")
-  radio:SetHighlightAtlas("common-radiobutton-circle", "ADD")
-  radio:GetHighlightTexture():SetAlpha(0.2)
-  radio:SetCheckedTexture(radio:CreateTexture())
-  radio:GetCheckedTexture():SetAtlas("common-radiobutton-dot")
+  -- not shown: the selection is made by right-clicking the call icon (which clicks this
+  -- button securely) or by the "select call" key bindings
+  radio:SetSize(1, 1)
+  radio:SetPoint("LEFT")
+  radio:Hide()
   radio:SetID(page)
   radio:SetAttribute("callspell", CALLS[page])
   radio:SetFrameRef("cast", castBtn)
@@ -253,19 +251,32 @@ for page = 1, #CALLS do
     self:GetFrameRef("owner"):SetAttribute("selected", self:GetID())
   ]=])
   radio:HookScript("OnClick", function() C_Timer.After(0, refreshIconsProxy) end)
+  radio:SetChecked(false)
   row.radio = radio
 
-  -- call spell: click casts this call directly
+  -- call spell: left click casts this call directly, right click selects it
   local call = CreateFrame("Button", "NodoTotemsCall" .. page, row, "SecureActionButtonTemplate")
   call:RegisterForClicks("AnyDown", "AnyUp")
-  call:SetAttribute("type", "spell")
+  call:SetAttribute("type1", "spell")
   call:SetAttribute("spell", CALLS[page])
+  call:SetAttribute("type2", "click")
+  call:SetAttribute("clickbutton2", radio)
   iconTexture(call)
   call.icon:SetTexture(spellIcon(CALLS[page]))
   call.hotkey = call:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
   call.hotkey:SetPoint("TOPRIGHT", -1, -2)
   call.hotkey:SetJustifyH("RIGHT")
-  setTooltip(call, function() GameTooltip:SetSpellByID(CALLS[page]) end)
+  -- selected call: gold border like an active stance/aura; the others are dimmed
+  call.sel = call:CreateTexture(nil, "OVERLAY")
+  call.sel:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+  call.sel:SetBlendMode("ADD")
+  call.sel:SetVertexColor(1, 0.82, 0.2)
+  call.sel:SetPoint("CENTER")
+  call.sel:Hide()
+  setTooltip(call, function()
+    GameTooltip:SetSpellByID(CALLS[page])
+    GameTooltip:AddLine("Right-click: select for the cast binding", 0.6, 0.6, 0.6)
+  end)
   row.call = call
 
   row.sep = row:CreateTexture(nil, "ARTWORK")
@@ -494,6 +505,9 @@ function refreshIcons()
   for page, row in ipairs(rows) do
     local on = (page == sel)
     row.radio:SetChecked(on)
+    row.call.sel:SetShown(on)
+    row.call.icon:SetDesaturated(not on)
+    row.call.icon:SetVertexColor(on and 1 or 0.6, on and 1 or 0.6, on and 1 or 0.6)
     row.bg:SetShown(on); row.mark:SetShown(on)
     for _, b in ipairs(row.slots) do
       local tex = GetActionTexture(actionFor(page, b.slot))
@@ -534,8 +548,9 @@ local function doLayout()
       row:SetHeight(rowH)
       -- protected buttons may only be anchored to frames, never to regions (textures):
       -- every button is placed relative to the row frame, the separator follows the call button
-      local x = 6 + 16 + 6
+      local x = 8
       row.call:SetSize(size, size)
+      row.call.sel:SetSize(size * 1.8, size * 1.8)
       row.call:ClearAllPoints()
       row.call:SetPoint("LEFT", row, "LEFT", x, 0)
       x = x + size + 5
