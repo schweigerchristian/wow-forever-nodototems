@@ -242,6 +242,12 @@ for page = 1, #CALLS do
     b:SetAttribute("action", actionFor(page, slot))
     b.page, b.slot = page, slot
     iconTexture(b)
+    b.sel = b:CreateTexture(nil, "OVERLAY")
+    b.sel:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    b.sel:SetBlendMode("ADD")
+    b.sel:SetVertexColor(1, 0.82, 0.2)
+    b.sel:SetPoint("CENTER")
+    b.sel:Hide()
     setTooltip(b, function(self)
       local action = actionFor(self.page, self.slot)
       if HasAction(action) then GameTooltip:SetAction(action) else GameTooltip:SetText(EMPTY_SLOT or "Empty") end
@@ -259,12 +265,22 @@ end
 ---------------------------------------------------------------------------
 -- Totem choice (secure "multispell" buttons, shown out of combat only)
 ---------------------------------------------------------------------------
-flyout = CreateFrame("Frame", "NodoTotemsFlyout", f)
+-- opens to the right of the window, level with the clicked row, so it never covers a call
+local ELEMENT_NAMES = { [1] = "Fire", [2] = "Earth", [3] = "Water", [4] = "Air" }
+local FLY_PAD, FLY_TITLE = 6, 18
+flyout = CreateFrame("Frame", "NodoTotemsFlyout", f, BackdropTemplateMixin and "BackdropTemplate" or nil)
 flyout:SetFrameStrata("DIALOG")
 flyout:EnableMouse(true)
 flyout:Hide()
 flyout.bg = flyout:CreateTexture(nil, "BACKGROUND")
-flyout.bg:SetAllPoints(); flyout.bg:SetColorTexture(0.05, 0.05, 0.05, 0.95)
+flyout.bg:SetAtlas("damagemeters-background")
+flyout.bg:SetAllPoints()
+if flyout.SetBackdrop then
+  flyout:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+  flyout:SetBackdropBorderColor(0.79, 0.64, 0.15, 1)
+end
+flyout.title = flyout:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+flyout.title:SetPoint("TOPLEFT", FLY_PAD, -4)
 flyout.buttons = {}
 
 local function flyoutButton(i)
@@ -297,7 +313,7 @@ function flyout.Toggle(slotBtn)
     local b = flyoutButton(i)
     b:SetSize(size, size)
     b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", flyout, "TOPLEFT", 3 + (i - 1) * (size + 3), -3)
+    b:SetPoint("TOPLEFT", flyout, "TOPLEFT", FLY_PAD + (i - 1) * (size + 3), -FLY_TITLE - 2)
     b:SetAttribute("action", action)
     b:SetAttribute("spell", id)
     b.spellId = id
@@ -311,12 +327,19 @@ function flyout.Toggle(slotBtn)
     b:Show()
   end
   for i = #spells + 1, #flyout.buttons do flyout.buttons[i]:Hide() end
-  flyout:SetSize(#spells * (size + 3) + 3, size + 6)
+  flyout.title:SetText("Choose " .. (ELEMENT_NAMES[slotBtn.slot] or "") .. " totem")
+  flyout:SetSize(math.max(#spells * (size + 3) - 3 + 2 * FLY_PAD, (flyout.title:GetStringWidth() or 0) + 2 * FLY_PAD),
+    size + FLY_TITLE + 2 + FLY_PAD)
   flyout:ClearAllPoints()
-  flyout:SetPoint("TOPLEFT", slotBtn, "BOTTOMLEFT", -3, -2)
+  flyout:SetPoint("LEFT", slotBtn:GetParent(), "RIGHT", 6, 0)
+  if flyout.owner and flyout.owner.sel then flyout.owner.sel:Hide() end
   flyout.owner = slotBtn
+  slotBtn.sel:Show()
   flyout:Show()
 end
+flyout:SetScript("OnHide", function(self)
+  if self.owner and self.owner.sel then self.owner.sel:Hide() end
+end)
 flyout:SetScript("OnUpdate", function(self, dt)
   if MouseIsOver(self) or (self.owner and MouseIsOver(self.owner)) then self.idle = 0
   else
@@ -389,6 +412,7 @@ local function doLayout()
         b:SetAttribute("action", actionFor(page, b.slot))
         if slotAvailable(b.slot) then
           b:SetSize(size, size)
+          b.sel:SetSize(size * 1.8, size * 1.8)
           b:ClearAllPoints()
           b:SetPoint("LEFT", row, "LEFT", x, 0)
           x = x + size + gap

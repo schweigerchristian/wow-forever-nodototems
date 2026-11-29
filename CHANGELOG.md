@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3 – 2026-11-29
+
+- Totem choice opens to the right of the window, level with the clicked row, in its own framed panel with a title – it no longer covers the other calls
+- The slot being changed is marked while the choice is open
+
 ## 1.1.2 – 2026-11-28
 
 - Fixed: choosing a totem for a slot did nothing – the choice buttons only listened to mouse-up, but with "cast on key down" (the default) the secure template acts on mouse-down
