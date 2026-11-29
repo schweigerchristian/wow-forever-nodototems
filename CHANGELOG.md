@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0 – 2026-11-29
+
+- New totem choice position "Below the cursor": starts at the mouse, just under the clicked slot, so it doesn't cover it
+
 ## 1.3.1 – 2026-11-29
 
 - Fixed: addon failed to load in 1.3.0 – the totem choice combined SecureHandlerBaseTemplate with BackdropTemplate, whose OnLoad replaced the secure handler setup; the border is now drawn with textures

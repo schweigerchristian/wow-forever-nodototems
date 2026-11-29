@@ -7,7 +7,7 @@ local ADDON = ...
 local db, opt
 
 local DEFAULTS = { icon = 30, scale = 1.0, alpha = 0.8, hideBlizzard = true, flyoutPos = 1 }
--- flyoutPos: 1 = at the cursor, 2 = above/below the window, 3 = beside the window
+-- flyoutPos: 1 = at the cursor, 2 = above/below the window, 3 = beside the window, 4 = below the cursor
 
 local CALLS     = TOTEM_MULTI_CAST_SUMMON_SPELLS or { 66842, 66843, 66844 }
 local RECALL    = (TOTEM_MULTI_CAST_RECALL_SPELLS or { 36936 })[1]
@@ -357,6 +357,11 @@ local OPEN_SNIPPET = [=[
     mx, my = mx or 0.5, my or 0.5
     local sh = self:GetHeight()
     fly:SetPoint("TOPLEFT", self, "BOTTOMLEFT", mx * sw - pad - size / 2, my * sh + titleh + 2 + size / 2)
+  elseif mode == 4 then
+    -- below the cursor: starts at the mouse horizontally, just under the clicked slot
+    local mx = self:GetMousePosition()
+    mx = mx or 0.5
+    fly:SetPoint("TOPLEFT", self, "BOTTOMLEFT", mx * sw - pad - size / 2, -4)
   elseif mode == 2 then
     -- above or below the window, starting at the slot's column; never over a call row
     if fly:GetAttribute("below") then
@@ -595,6 +600,7 @@ local function registerSettings()
   local function flyoutOptions()
     local c = Settings.CreateControlTextContainer()
     c:Add(1, "At the cursor")
+    c:Add(4, "Below the cursor")
     c:Add(2, "Above / below the window")
     c:Add(3, "Beside the window")
     return c:GetData()
