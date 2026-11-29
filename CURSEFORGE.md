@@ -1,5 +1,9 @@
 Shaman totem sets for **WoW Forever**, styled like Blizzard's built-in damage meter.
 
+![](https://media.forgecdn.net/attachments/description/1838169/description_d907187b-0c78-4856-80d0-fce1358d7fc3.png)
+
+![](https://media.forgecdn.net/attachments/description/null/description_0735b761-a355-4ffd-95c5-e681f3f5167a.png)
+
 - All three totem calls at once (Call of the Elements, Ancestors, Spirits), each with its four totem slots
 - Right-click a call icon to make it the active call – works in combat
 - Right-click a totem slot to choose its totem (or leave it empty), left-click to drop just that totem – also in combat
