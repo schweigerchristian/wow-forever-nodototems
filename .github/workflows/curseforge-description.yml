@@ -1,0 +1,49 @@
+name: CurseForge description
+
+# CurseForge's upload API can't change the project description. When CURSEFORGE.md changes on
+# main, this opens (or updates) an issue with the new text ready to paste into the
+# Markdown editor of the CurseForge project description. Close the issue once it's pasted.
+on:
+  push:
+    branches: [main]
+    paths: [CURSEFORGE.md]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Open or update the reminder issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cfid=$(sed -n 's/^## X-Curse-Project-ID: *//p' NodoTotems.toc | tr -d '\r')
+          label=curseforge-description
+          gh label create "$label" --color FFD100 --description "CurseForge description needs updating" --force
+
+          {
+            echo "CURSEFORGE.md changed in ${GITHUB_SHA::7}. Paste it into the CurseForge project description:"
+            echo
+            echo "1. Open the [project in the Authors Portal](https://authors.curseforge.com/#/projects/$cfid) → **Description**"
+            echo "2. Editor: **Markdown**"
+            echo "3. Replace the text with the block below (copy button top right) and save"
+            echo "4. Close this issue"
+            echo
+            echo '~~~~markdown'
+            cat CURSEFORGE.md
+            echo '~~~~'
+          } > body.md
+
+          num=$(gh issue list --label "$label" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue edit "$num" --body-file body.md
+            gh issue comment "$num" --body "CURSEFORGE.md changed again in ${GITHUB_SHA::7} – the text above is updated."
+          else
+            gh issue create --title "Update the CurseForge description" --label "$label" --body-file body.md
+          fi
