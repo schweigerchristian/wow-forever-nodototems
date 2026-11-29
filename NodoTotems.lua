@@ -232,7 +232,7 @@ for page = 1, #CALLS do
   row.bg = row:CreateTexture(nil, "BACKGROUND")
   row.bg:SetAllPoints(); row.bg:SetColorTexture(1, 0.82, 0, 0.10)
   row.mark = row:CreateTexture(nil, "BORDER")
-  row.mark:SetPoint("TOPLEFT"); row.mark:SetPoint("BOTTOMLEFT"); row.mark:SetWidth(2)
+  row.mark:SetPoint("TOPLEFT"); row.mark:SetPoint("BOTTOMLEFT"); row.mark:SetWidth(3)
   row.mark:SetColorTexture(1, 0.82, 0, 1)
 
   -- radio: secure click handler, also works in combat
@@ -266,7 +266,7 @@ for page = 1, #CALLS do
   call.hotkey = call:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
   call.hotkey:SetPoint("TOPRIGHT", -1, -2)
   call.hotkey:SetJustifyH("RIGHT")
-  -- selected call: gold border like an active stance/aura; the others are dimmed
+  -- selected call: gold border like an active stance/aura, plus the gold bar at the row start
   call.sel = call:CreateTexture(nil, "OVERLAY")
   call.sel:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
   call.sel:SetBlendMode("ADD")
@@ -506,8 +506,6 @@ function refreshIcons()
     local on = (page == sel)
     row.radio:SetChecked(on)
     row.call.sel:SetShown(on)
-    row.call.icon:SetDesaturated(not on)
-    row.call.icon:SetVertexColor(on and 1 or 0.6, on and 1 or 0.6, on and 1 or 0.6)
     row.bg:SetShown(on); row.mark:SetShown(on)
     for _, b in ipairs(row.slots) do
       local tex = GetActionTexture(actionFor(page, b.slot))

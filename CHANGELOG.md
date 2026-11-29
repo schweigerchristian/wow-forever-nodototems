@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 – 2026-11-29
+
+- The other calls are no longer dimmed; the active row is marked by the gold border and a wider gold bar at the start of the row
+
 ## 1.5.0 – 2026-11-29
 
 - No more radio buttons: right-click a call icon to make it the active call; the active call has a gold border, the others are dimmed (also in combat)

@@ -3,7 +3,7 @@
 ## Notes: All three totem calls at a glance; cast the selected one with a key
 ## Notes-deDE: Alle drei Totem-Rufe auf einen Blick; den gewählten per Taste wirken
 ## Author: Nodormi
-## Version: 1.5.0
+## Version: 1.5.1
 ## Category: Action Bars
 ## IconTexture: Interface\Icons\Spell_Nature_ManaRegenTotem
 ## SavedVariablesPerCharacter: NodoTotemsDB
