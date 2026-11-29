@@ -341,7 +341,7 @@ flyout:SetScript("OnHide", function(self)
   if self.owner and self.owner.sel then self.owner.sel:Hide() end
 end)
 flyout:SetScript("OnUpdate", function(self, dt)
-  if MouseIsOver(self) or (self.owner and MouseIsOver(self.owner)) then self.idle = 0
+  if self:IsMouseOver() or (self.owner and self.owner:IsMouseOver()) then self.idle = 0
   else
     self.idle = (self.idle or 0) + dt
     if self.idle > 2 and not InCombatLockdown() then self:Hide() end

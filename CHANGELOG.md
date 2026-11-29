@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4 – 2026-11-29
+
+- Fixed: Lua error flood while the totem choice was open – the global `MouseIsOver` doesn't exist on 12.x clients; uses `frame:IsMouseOver()` now
+
 ## 1.1.3 – 2026-11-29
 
 - Totem choice opens to the right of the window, level with the clicked row, in its own framed panel with a title – it no longer covers the other calls
