@@ -183,27 +183,47 @@ local function setTooltip(owner, fn)
   owner:HookScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- Press feedback like Blizzard's action buttons: the pressed frame shows while the button is
+-- down - for mouse clicks and for key bindings (CLICK bindings never set the pushed state).
+-- Only a texture is shown/hidden, so this also works in combat.
+local PRESS_ATLAS = "UI-HUD-ActionBar-IconFrame-Down"
+local function hasAtlas(name) return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil end
+
+local function setPressed(btn, down)
+  if not btn or not btn.press then return end
+  btn.press:SetShown(down and true or false)
+  if down then
+    btn.pressToken = (btn.pressToken or 0) + 1
+    local token = btn.pressToken
+    -- safety: release that never arrives (mouse dragged away, binding interrupted)
+    C_Timer.After(0.5, function() if btn.pressToken == token then btn.press:Hide() end end)
+  end
+end
+
 local function iconTexture(btn)
   btn.icon = btn:CreateTexture(nil, "ARTWORK")
   btn.icon:SetAllPoints()
   -- same mouseover / pressed frames as Blizzard's action buttons (ActionButtonTemplate:
   -- 46x45 atlas on a 45x45 button, anchored top left), old textures as fallback
-  local hasAtlas = C_Texture and C_Texture.GetAtlasInfo
-  if hasAtlas and C_Texture.GetAtlasInfo("UI-HUD-ActionBar-IconFrame-Mouseover") then
+  if hasAtlas("UI-HUD-ActionBar-IconFrame-Mouseover") then
     btn:SetHighlightAtlas("UI-HUD-ActionBar-IconFrame-Mouseover")
   else
     btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
   end
-  if hasAtlas and C_Texture.GetAtlasInfo("UI-HUD-ActionBar-IconFrame-Down") then
-    btn:SetPushedAtlas("UI-HUD-ActionBar-IconFrame-Down")
+  local hl = btn:GetHighlightTexture()
+  hl:ClearAllPoints(); hl:SetPoint("TOPLEFT"); hl:SetPoint("BOTTOMRIGHT", 1, 0)
+
+  btn.press = btn:CreateTexture(nil, "OVERLAY", nil, -1)
+  if hasAtlas(PRESS_ATLAS) then
+    btn.press:SetAtlas(PRESS_ATLAS)
   else
-    btn:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
+    btn.press:SetTexture("Interface\\Buttons\\UI-Quickslot-Depress")
   end
-  for _, t in ipairs({ btn:GetHighlightTexture(), btn:GetPushedTexture() }) do
-    t:ClearAllPoints()
-    t:SetPoint("TOPLEFT")
-    t:SetPoint("BOTTOMRIGHT", 1, 0)
-  end
+  btn.press:SetPoint("TOPLEFT"); btn.press:SetPoint("BOTTOMRIGHT", 1, 0)
+  btn.press:Hide()
+  btn:HookScript("PreClick", function(self, _, down) setPressed(self, down) end)
+  btn:HookScript("OnMouseUp", function(self) setPressed(self, false) end)
+  btn:HookScript("OnHide", function(self) self.press:Hide() end)
 end
 
 for page = 1, #CALLS do
@@ -277,6 +297,13 @@ for page = 1, #CALLS do
 
   rows[page] = row
 end
+
+-- Shift+T (cast the selected call) presses the visible call button of the selected row
+castBtn:HookScript("PreClick", function(self, _, down)
+  local page = selector:GetAttribute("selected") or (NodoTotemsDB and NodoTotemsDB.selected) or 1
+  local row = rows[page]
+  if row then setPressed(row.call, down) end
+end)
 
 ---------------------------------------------------------------------------
 -- Totem choice: opened, filled, placed and closed by secure snippets, so it also

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.3 – 2026-11-29
+
+- Press feedback like Blizzard's action buttons: the pressed frame shows on click and on key bindings (direct call bindings, and the selected call's button for "cast selected call")
+
 ## 1.4.2 – 2026-11-29
 
 - Totem buttons use the same mouseover and pressed frames as Blizzard's action bars
