@@ -28,7 +28,8 @@ local EMPTY = {
   [4] = { 66 / 128, 96 / 128, 36 / 256,  66 / 256 },  -- air
 }
 
-local pendingUpdate = false -- layout/attribute work deferred until combat ends
+local pendingUpdate = false
+local prepareFlyoutAttributesProxy -- set once the totem choice exists
 
 local function msg(text) print("|cff33ff99NodoTotems:|r " .. text) end
 
@@ -105,6 +106,7 @@ f:SetScript("OnDragStop", function(self)
   self:StopMovingOrSizing()
   local p, _, rp, x, y = self:GetPoint()
   db.pos = { p, rp, x, y }
+  if not InCombatLockdown() and prepareFlyoutAttributesProxy then prepareFlyoutAttributesProxy() end
 end)
 
 local background = f:CreateTexture(nil, "BACKGROUND", nil, 0)
@@ -254,9 +256,6 @@ for page = 1, #CALLS do
       if HasAction(action) then GameTooltip:SetAction(action) else GameTooltip:SetText(EMPTY_SLOT or "Empty") end
       GameTooltip:AddLine("Right-click: choose totem", 0.6, 0.6, 0.6)
     end)
-    b:HookScript("OnClick", function(self, button, down)
-      if button == "RightButton" and not down then flyout.Toggle(self) end
-    end)
     row.slots[i] = b
   end
 
@@ -264,12 +263,15 @@ for page = 1, #CALLS do
 end
 
 ---------------------------------------------------------------------------
--- Totem choice (secure "multispell" buttons, shown out of combat only)
+-- Totem choice: opened, filled, placed and closed by secure snippets, so it also
+-- works in combat. Each slot carries its totem list and geometry as attributes,
+-- prepared out of combat in updateLayout (see prepareFlyoutAttributes).
 ---------------------------------------------------------------------------
--- opens to the right of the window, level with the clicked row, so it never covers a call
 local ELEMENT_NAMES = { [1] = "Fire", [2] = "Earth", [3] = "Water", [4] = "Air" }
-local FLY_PAD, FLY_TITLE = 6, 18
-flyout = CreateFrame("Frame", "NodoTotemsFlyout", f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+local FLY_PAD, FLY_TITLE, FLY_GAP, FLY_MAX = 6, 18, 3, 8
+
+flyout = CreateFrame("Frame", "NodoTotemsFlyout", f,
+  "SecureHandlerBaseTemplate" .. (BackdropTemplateMixin and ",BackdropTemplate" or ""))
 flyout:SetFrameStrata("DIALOG")
 flyout:SetClampedToScreen(true)
 flyout:EnableMouse(true)
@@ -284,88 +286,150 @@ end
 flyout.title = flyout:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 flyout.title:SetPoint("TOPLEFT", FLY_PAD, -4)
 flyout.buttons = {}
+flyout:SetAttribute("pad", FLY_PAD)
+flyout:SetAttribute("titleh", FLY_TITLE)
+flyout:SetAttribute("gap", FLY_GAP)
+flyout:SetAttribute("max", FLY_MAX)
 
-local function flyoutButton(i)
-  local b = flyout.buttons[i]
-  if b then return b end
-  b = CreateFrame("Button", "NodoTotemsFlyoutButton" .. i, flyout, "SecureActionButtonTemplate")
+for i = 1, FLY_MAX do
+  local b = CreateFrame("Button", "NodoTotemsFlyoutButton" .. i, flyout, "SecureActionButtonTemplate")
   -- both: the secure template acts on key-down when the ActionButtonUseKeyDown CVar is set (default)
   b:RegisterForClicks("AnyDown", "AnyUp")
   b:SetAttribute("type", "multispell")
   iconTexture(b)
-  b:HookScript("PostClick", function(_, _, down)
-    if down then return end -- hide once, after the release
-    C_Timer.After(0, function() if not InCombatLockdown() then flyout:Hide() end end)
-  end)
+  b:Hide()
   setTooltip(b, function(self)
-    if self.spellId and self.spellId > 0 then GameTooltip:SetSpellByID(self.spellId)
-    else GameTooltip:SetText(EMPTY_SLOT or "Empty") end
+    local id = tonumber(self:GetAttribute("spell"))
+    if id and id > 0 then GameTooltip:SetSpellByID(id) else GameTooltip:SetText(EMPTY_SLOT or "Empty") end
   end)
+  -- close after the choice: on release, which comes after the action in both CVar modes
+  SecureHandlerWrapScript(b, "OnClick", flyout,
+    [=[ return nil, down and "down" or "up" ]=],
+    [=[ if message == "up" then owner:Hide() end ]=])
+  -- close when the mouse leaves the whole panel
+  SecureHandlerWrapScript(b, "OnLeave", flyout, [=[ if not owner:IsUnderMouse(true) then owner:Hide() end ]=])
+  flyout:SetFrameRef("b" .. i, b)
   flyout.buttons[i] = b
-  return b
+end
+SecureHandlerWrapScript(flyout, "OnLeave", flyout, [=[ if not self:IsUnderMouse(true) then self:Hide() end ]=])
+
+-- right-click on a slot (runs securely, also in combat)
+local OPEN_SNIPPET = [=[
+  if button ~= "RightButton" then return end
+  if down then return false end
+  local fly = owner
+  local me = self:GetName()
+  if fly:IsShown() and fly:GetAttribute("ownerslot") == me then fly:Hide(); return false end
+
+  local n = self:GetAttribute("ntotems") or 0
+  local action = self:GetAttribute("action")
+  local size = self:GetAttribute("flysize") or 26
+  local pad, titleh, gap, max = fly:GetAttribute("pad"), fly:GetAttribute("titleh"), fly:GetAttribute("gap"), fly:GetAttribute("max")
+  local count = math.min(n + 1, max)
+  for i = 1, max do
+    local b = fly:GetFrameRef("b" .. i)
+    if i <= count then
+      b:SetAttribute("action", action)
+      b:SetAttribute("spell", self:GetAttribute("totem" .. i))
+      b:SetWidth(size); b:SetHeight(size)
+      b:ClearAllPoints()
+      b:SetPoint("TOPLEFT", fly, "TOPLEFT", pad + (i - 1) * (size + gap), -(titleh + 2))
+      b:Show()
+    else
+      b:Hide()
+    end
+  end
+  local w = math.max(count * (size + gap) - gap + 2 * pad, 150)
+  local h = size + titleh + 2 + pad
+  fly:SetWidth(w); fly:SetHeight(h)
+
+  fly:ClearAllPoints()
+  local mode = fly:GetAttribute("mode") or 1
+  local sw = self:GetWidth()
+  if mode == 1 then
+    -- at the cursor: first totem under the mouse (position inside the clicked slot)
+    local mx, my = self:GetMousePosition()
+    mx, my = mx or 0.5, my or 0.5
+    local sh = self:GetHeight()
+    fly:SetPoint("TOPLEFT", self, "BOTTOMLEFT", mx * sw - pad - size / 2, my * sh + titleh + 2 + size / 2)
+  elseif mode == 2 then
+    -- above or below the window, starting at the slot's column; never over a call row
+    if fly:GetAttribute("below") then
+      fly:SetPoint("TOPLEFT", self, "BOTTOMLEFT", -pad, -(self:GetAttribute("tobottom") or 0) - 4)
+    else
+      fly:SetPoint("BOTTOMLEFT", self, "TOPLEFT", -pad, (self:GetAttribute("totop") or 0) + 4)
+    end
+  else
+    -- beside the window, level with the row
+    fly:SetPoint("LEFT", self, "RIGHT", (self:GetAttribute("toedge") or 0) + 6, 0)
+  end
+  fly:SetAttribute("ownerslot", me)
+  fly:Show()
+  return false
+]=]
+
+for _, row in ipairs(rows) do
+  for _, b in ipairs(row.slots) do
+    b:RegisterForClicks("AnyDown", "AnyUp")
+    SecureHandlerWrapScript(b, "OnClick", flyout, OPEN_SNIPPET)
+  end
 end
 
-function flyout.Toggle(slotBtn)
-  if InCombatLockdown() then return end
-  if flyout:IsShown() and flyout.owner == slotBtn then flyout:Hide(); return end
-  local spells = { 0, GetMultiCastTotemSpells(slotBtn.slot) }
-  local size = math.max(20, opt.icon - 4)
-  local action = actionFor(slotBtn.page, slotBtn.slot)
-  for i, id in ipairs(spells) do
-    local b = flyoutButton(i)
-    b:SetSize(size, size)
-    b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", flyout, "TOPLEFT", FLY_PAD + (i - 1) * (size + 3), -FLY_TITLE - 2)
-    b:SetAttribute("action", action)
-    b:SetAttribute("spell", id)
-    b.spellId = id
+-- visuals follow the secure state (textures and text may change in combat)
+local function flyoutVisuals()
+  local name = flyout:GetAttribute("ownerslot")
+  local owner = name and _G[name]
+  for _, row in ipairs(rows) do
+    for _, b in ipairs(row.slots) do b.sel:SetShown(flyout:IsShown() and b == owner) end
+  end
+  if not owner then return end
+  flyout.title:SetText("Choose " .. (ELEMENT_NAMES[owner.slot] or "") .. " totem")
+  for _, b in ipairs(flyout.buttons) do
+    local id = tonumber(b:GetAttribute("spell"))
     if id == 0 then
-      b.icon:SetTexture(TOTEMBAR_TEX)
-      b.icon:SetTexCoord(unpack(EMPTY[slotBtn.slot]))
-    else
-      b.icon:SetTexture(spellIcon(id))
-      b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      b.icon:SetTexture(TOTEMBAR_TEX); b.icon:SetTexCoord(unpack(EMPTY[owner.slot]))
+    elseif id then
+      b.icon:SetTexture(spellIcon(id)); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     end
-    b:Show()
   end
-  for i = #spells + 1, #flyout.buttons do flyout.buttons[i]:Hide() end
-  flyout.title:SetText("Choose " .. (ELEMENT_NAMES[slotBtn.slot] or "") .. " totem")
-  flyout:SetSize(math.max(#spells * (size + 3) - 3 + 2 * FLY_PAD, (flyout.title:GetStringWidth() or 0) + 2 * FLY_PAD),
-    size + FLY_TITLE + 2 + FLY_PAD)
-  flyout:ClearAllPoints()
-  local mode = opt.flyoutPos or 1
-  if mode == 1 then
-    -- at the cursor, with the first totem right under it
-    -- (GetCursorPosition is in screen pixels; convert to this frame's scale)
-    local cx, cy = GetCursorPosition()
-    local sc = flyout:GetEffectiveScale()
-    flyout:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT",
-      cx / sc - FLY_PAD - size / 2, cy / sc + FLY_TITLE + 2 + size / 2)
-  elseif mode == 2 then
-    -- above or below the window, in the clicked slot's column; never over a call row
-    local below = (f:GetTop() or 0) * f:GetEffectiveScale() > (UIParent:GetHeight() * UIParent:GetEffectiveScale()) / 2
-    -- start the panel at the slot's column
-    local dx = (slotBtn:GetLeft() or 0) - (f:GetLeft() or 0) - FLY_PAD
-    flyout:ClearAllPoints()
-    flyout:SetPoint(below and "TOPLEFT" or "BOTTOMLEFT", f, below and "BOTTOMLEFT" or "TOPLEFT", dx, below and -4 or 4)
-  else
-    flyout:SetPoint("LEFT", slotBtn:GetParent(), "RIGHT", 6, 0)
-  end
-  if flyout.owner and flyout.owner.sel then flyout.owner.sel:Hide() end
-  flyout.owner = slotBtn
-  slotBtn.sel:Show()
-  flyout:Show()
 end
-flyout:SetScript("OnHide", function(self)
-  if self.owner and self.owner.sel then self.owner.sel:Hide() end
+flyout:HookScript("OnAttributeChanged", function(_, name) if name == "ownerslot" then flyoutVisuals() end end)
+flyout:HookScript("OnShow", flyoutVisuals)
+flyout:HookScript("OnHide", flyoutVisuals)
+
+-- out of combat only: close an untouched panel after a few seconds
+flyout:HookScript("OnUpdate", function(self, dt)
+  if self:IsMouseOver() then self.idle = 0; return end
+  self.idle = (self.idle or 0) + dt
+  if self.idle > 3 and not InCombatLockdown() then self.idle = 0; self:Hide() end
 end)
-flyout:SetScript("OnUpdate", function(self, dt)
-  if self:IsMouseOver() or (self.owner and self.owner:IsMouseOver()) then self.idle = 0
-  else
-    self.idle = (self.idle or 0) + dt
-    if self.idle > 2 and not InCombatLockdown() then self:Hide() end
+flyout:HookScript("OnShow", function(self) self.idle = 0 end)
+
+-- out of combat: totem lists and geometry onto each slot, mode/side onto the panel
+local function prepareFlyoutAttributes()
+  local size = math.max(20, opt.icon - 4)
+  flyout:SetAttribute("mode", opt.flyoutPos or 1)
+  local top = f:GetTop()
+  local screenH = UIParent:GetHeight() * UIParent:GetEffectiveScale()
+  flyout:SetAttribute("below", top and (top * f:GetEffectiveScale() > screenH / 2) or false)
+  for _, row in ipairs(rows) do
+    for _, b in ipairs(row.slots) do
+      local list = { GetMultiCastTotemSpells(b.slot) }
+      b:SetAttribute("ntotems", #list)
+      b:SetAttribute("totem1", 0) -- first choice: empty slot
+      for i = 1, FLY_MAX - 1 do b:SetAttribute("totem" .. (i + 1), list[i]) end
+      b:SetAttribute("flysize", size)
+      -- distances from the slot to the window edges (same scale as the slot)
+      local l, r = b:GetLeft(), b:GetRight()
+      local bt, bb = b:GetTop(), b:GetBottom()
+      local fr, ft, fb = f:GetRight(), f:GetTop(), f:GetBottom()
+      if r and fr then b:SetAttribute("toedge", fr - r) end
+      if bt and ft then b:SetAttribute("totop", ft - bt) end
+      if bb and fb then b:SetAttribute("tobottom", bb - fb) end
+    end
   end
-end)
+end
+prepareFlyoutAttributesProxy = prepareFlyoutAttributes
 
 ---------------------------------------------------------------------------
 -- Refresh: icons/selection (always), layout/attributes (out of combat)
@@ -449,6 +513,7 @@ local function doLayout()
     end
   end
   f:SetSize(math.max(width, 190), -y + 6)
+  prepareFlyoutAttributes()
   refreshIcons()
 end
 

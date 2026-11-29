@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 – 2026-11-29
+
+- Totem choice works in combat: opening, filling, placing and closing run in secure snippets (SecureHandlerWrapScript); each slot carries its totem list as attributes, prepared out of combat
+- Choice closes after picking, on a second right-click, or when the mouse leaves it
+
 ## 1.2.0 – 2026-11-29
 
 - New setting "Totem Choice Position": at the cursor (default), above/below the window, or beside the window
