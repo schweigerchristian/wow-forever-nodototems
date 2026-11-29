@@ -270,8 +270,9 @@ end
 local ELEMENT_NAMES = { [1] = "Fire", [2] = "Earth", [3] = "Water", [4] = "Air" }
 local FLY_PAD, FLY_TITLE, FLY_GAP, FLY_MAX = 6, 18, 3, 8
 
-flyout = CreateFrame("Frame", "NodoTotemsFlyout", f,
-  "SecureHandlerBaseTemplate" .. (BackdropTemplateMixin and ",BackdropTemplate" or ""))
+-- only the secure handler template: a second template with its own OnLoad (BackdropTemplate)
+-- would replace the handler's OnLoad and leave the frame without SetFrameRef & co.
+flyout = CreateFrame("Frame", "NodoTotemsFlyout", f, "SecureHandlerBaseTemplate")
 flyout:SetFrameStrata("DIALOG")
 flyout:SetClampedToScreen(true)
 flyout:EnableMouse(true)
@@ -279,9 +280,13 @@ flyout:Hide()
 flyout.bg = flyout:CreateTexture(nil, "BACKGROUND")
 flyout.bg:SetAtlas("damagemeters-background")
 flyout.bg:SetAllPoints()
-if flyout.SetBackdrop then
-  flyout:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
-  flyout:SetBackdropBorderColor(0.79, 0.64, 0.15, 1)
+-- 1 px gold border drawn with four textures
+for _, side in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
+                        { "TOPLEFT", "BOTTOMLEFT", false }, { "TOPRIGHT", "BOTTOMRIGHT", false } }) do
+  local t = flyout:CreateTexture(nil, "BORDER")
+  t:SetColorTexture(0.79, 0.64, 0.15, 1)
+  t:SetPoint(side[1]); t:SetPoint(side[2])
+  if side[3] then t:SetHeight(1) else t:SetWidth(1) end
 end
 flyout.title = flyout:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 flyout.title:SetPoint("TOPLEFT", FLY_PAD, -4)

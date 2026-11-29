@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.1 – 2026-11-29
+
+- Fixed: addon failed to load in 1.3.0 – the totem choice combined SecureHandlerBaseTemplate with BackdropTemplate, whose OnLoad replaced the secure handler setup; the border is now drawn with textures
+
 ## 1.3.0 – 2026-11-29
 
 - Totem choice works in combat: opening, filling, placing and closing run in secure snippets (SecureHandlerWrapScript); each slot carries its totem list as attributes, prepared out of combat
