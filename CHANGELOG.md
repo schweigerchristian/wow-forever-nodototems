@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.2 – 2026-11-29
+
+- Totem buttons use the same mouseover and pressed frames as Blizzard's action bars
+
 ## 1.4.1 – 2026-11-29
 
 - "Below the cursor" is now the default totem choice position (also for existing setups still on the old default "At the cursor")

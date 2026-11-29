@@ -186,8 +186,24 @@ end
 local function iconTexture(btn)
   btn.icon = btn:CreateTexture(nil, "ARTWORK")
   btn.icon:SetAllPoints()
-  btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-  btn:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
+  -- same mouseover / pressed frames as Blizzard's action buttons (ActionButtonTemplate:
+  -- 46x45 atlas on a 45x45 button, anchored top left), old textures as fallback
+  local hasAtlas = C_Texture and C_Texture.GetAtlasInfo
+  if hasAtlas and C_Texture.GetAtlasInfo("UI-HUD-ActionBar-IconFrame-Mouseover") then
+    btn:SetHighlightAtlas("UI-HUD-ActionBar-IconFrame-Mouseover")
+  else
+    btn:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+  end
+  if hasAtlas and C_Texture.GetAtlasInfo("UI-HUD-ActionBar-IconFrame-Down") then
+    btn:SetPushedAtlas("UI-HUD-ActionBar-IconFrame-Down")
+  else
+    btn:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
+  end
+  for _, t in ipairs({ btn:GetHighlightTexture(), btn:GetPushedTexture() }) do
+    t:ClearAllPoints()
+    t:SetPoint("TOPLEFT")
+    t:SetPoint("BOTTOMRIGHT", 1, 0)
+  end
 end
 
 for page = 1, #CALLS do
