@@ -6,8 +6,8 @@
 local ADDON = ...
 local db, opt
 
-local DEFAULTS = { icon = 30, scale = 1.0, alpha = 0.8, hideBlizzard = true, flyoutPos = 1 }
--- flyoutPos: 1 = at the cursor, 2 = above/below the window, 3 = beside the window, 4 = below the cursor
+local DEFAULTS = { icon = 30, scale = 1.0, alpha = 0.8, hideBlizzard = true, flyoutPos = 4 }
+-- flyoutPos: 1 = at the cursor, 2 = above/below the window, 3 = beside the window, 4 = below the cursor (default)
 
 local CALLS     = TOTEM_MULTI_CAST_SUMMON_SPELLS or { 66842, 66843, 66844 }
 local RECALL    = (TOTEM_MULTI_CAST_RECALL_SPELLS or { 36936 })[1]
@@ -418,7 +418,7 @@ flyout:HookScript("OnShow", function(self) self.idle = 0 end)
 -- out of combat: totem lists and geometry onto each slot, mode/side onto the panel
 local function prepareFlyoutAttributes()
   local size = math.max(20, opt.icon - 4)
-  flyout:SetAttribute("mode", opt.flyoutPos or 1)
+  flyout:SetAttribute("mode", opt.flyoutPos or 4)
   local top = f:GetTop()
   local screenH = UIParent:GetHeight() * UIParent:GetEffectiveScale()
   flyout:SetAttribute("below", top and (top * f:GetEffectiveScale() > screenH / 2) or false)
@@ -599,8 +599,8 @@ local function registerSettings()
 
   local function flyoutOptions()
     local c = Settings.CreateControlTextContainer()
-    c:Add(1, "At the cursor")
     c:Add(4, "Below the cursor")
+    c:Add(1, "At the cursor")
     c:Add(2, "Above / below the window")
     c:Add(3, "Beside the window")
     return c:GetData()
@@ -685,6 +685,11 @@ ev:SetScript("OnEvent", function(_, event, arg)
     db = NodoTotemsDB
     db.opt = db.opt or {}
     for k, v in pairs(DEFAULTS) do if db.opt[k] == nil then db.opt[k] = v end end
+    -- 1.4.1: "Below the cursor" became the default; move the old default over once
+    if (db.optVersion or 0) < 2 then
+      if db.opt.flyoutPos == 1 then db.opt.flyoutPos = 4 end
+      db.optVersion = 2
+    end
     opt = db.opt
     if db.pos then f:ClearAllPoints(); f:SetPoint(db.pos[1], UIParent, db.pos[2], db.pos[3], db.pos[4]) end
     registerSettings()

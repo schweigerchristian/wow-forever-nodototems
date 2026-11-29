@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1 – 2026-11-29
+
+- "Below the cursor" is now the default totem choice position (also for existing setups still on the old default "At the cursor")
+
 ## 1.4.0 – 2026-11-29
 
 - New totem choice position "Below the cursor": starts at the mouse, just under the clicked slot, so it doesn't cover it

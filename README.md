@@ -9,7 +9,7 @@ Shaman totem sets for **WoW Forever** (Interface 16001), styled like Blizzard's 
 - All three totem calls at once (Call of the Elements, Ancestors, Spirits), each with its four totem slots
 - Radio button picks the active call – works in combat
 - Key bindings: cast the selected call, Totemic Call (relocate totems), Totemic Recall
-- Right-click a slot to choose its totem (opens at or below the cursor, above/below or beside the window – your choice), left-click to drop just that totem – also in combat
+- Right-click a slot to choose its totem (opens below the cursor by default, or at the cursor, above/below or beside the window – your choice), left-click to drop just that totem – also in combat
 - Replaces Blizzard's totem bar while active (optional)
 - Settings in *Options → AddOns → NodoTotems*
 
