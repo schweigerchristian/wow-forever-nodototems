@@ -6,7 +6,8 @@
 local ADDON = ...
 local db, opt
 
-local DEFAULTS = { icon = 30, scale = 1.0, alpha = 0.8, hideBlizzard = true }
+local DEFAULTS = { icon = 30, scale = 1.0, alpha = 0.8, hideBlizzard = true, flyoutPos = 1 }
+-- flyoutPos: 1 = at the cursor, 2 = above/below the window, 3 = beside the window
 
 local CALLS     = TOTEM_MULTI_CAST_SUMMON_SPELLS or { 66842, 66843, 66844 }
 local RECALL    = (TOTEM_MULTI_CAST_RECALL_SPELLS or { 36936 })[1]
@@ -270,6 +271,7 @@ local ELEMENT_NAMES = { [1] = "Fire", [2] = "Earth", [3] = "Water", [4] = "Air" 
 local FLY_PAD, FLY_TITLE = 6, 18
 flyout = CreateFrame("Frame", "NodoTotemsFlyout", f, BackdropTemplateMixin and "BackdropTemplate" or nil)
 flyout:SetFrameStrata("DIALOG")
+flyout:SetClampedToScreen(true)
 flyout:EnableMouse(true)
 flyout:Hide()
 flyout.bg = flyout:CreateTexture(nil, "BACKGROUND")
@@ -331,7 +333,24 @@ function flyout.Toggle(slotBtn)
   flyout:SetSize(math.max(#spells * (size + 3) - 3 + 2 * FLY_PAD, (flyout.title:GetStringWidth() or 0) + 2 * FLY_PAD),
     size + FLY_TITLE + 2 + FLY_PAD)
   flyout:ClearAllPoints()
-  flyout:SetPoint("LEFT", slotBtn:GetParent(), "RIGHT", 6, 0)
+  local mode = opt.flyoutPos or 1
+  if mode == 1 then
+    -- at the cursor, with the first totem right under it
+    -- (GetCursorPosition is in screen pixels; convert to this frame's scale)
+    local cx, cy = GetCursorPosition()
+    local sc = flyout:GetEffectiveScale()
+    flyout:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT",
+      cx / sc - FLY_PAD - size / 2, cy / sc + FLY_TITLE + 2 + size / 2)
+  elseif mode == 2 then
+    -- above or below the window, in the clicked slot's column; never over a call row
+    local below = (f:GetTop() or 0) * f:GetEffectiveScale() > (UIParent:GetHeight() * UIParent:GetEffectiveScale()) / 2
+    -- start the panel at the slot's column
+    local dx = (slotBtn:GetLeft() or 0) - (f:GetLeft() or 0) - FLY_PAD
+    flyout:ClearAllPoints()
+    flyout:SetPoint(below and "TOPLEFT" or "BOTTOMLEFT", f, below and "BOTTOMLEFT" or "TOPLEFT", dx, below and -4 or 4)
+  else
+    flyout:SetPoint("LEFT", slotBtn:GetParent(), "RIGHT", 6, 0)
+  end
   if flyout.owner and flyout.owner.sel then flyout.owner.sel:Hide() end
   flyout.owner = slotBtn
   slotBtn.sel:Show()
@@ -502,6 +521,16 @@ local function registerSettings()
 
   Settings.CreateCheckbox(category, add("hideBlizzard", "Hide Blizzard Totem Bar", Settings.VarType.Boolean),
     "Hides Blizzard's own totem bar while NodoTotems is active.")
+
+  local function flyoutOptions()
+    local c = Settings.CreateControlTextContainer()
+    c:Add(1, "At the cursor")
+    c:Add(2, "Above / below the window")
+    c:Add(3, "Beside the window")
+    return c:GetData()
+  end
+  Settings.CreateDropdown(category, add("flyoutPos", "Totem Choice Position", Settings.VarType.Number), flyoutOptions,
+    "Where the totem choice opens when you right-click a slot.")
 
   local function slider(key, name, minV, maxV, step, fmt, tooltip)
     local o = Settings.CreateSliderOptions(minV, maxV, step)

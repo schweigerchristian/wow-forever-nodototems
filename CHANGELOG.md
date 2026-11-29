@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 – 2026-11-29
+
+- New setting "Totem Choice Position": at the cursor (default), above/below the window, or beside the window
+- Totem choice stays on screen
+
 ## 1.1.4 – 2026-11-29
 
 - Fixed: Lua error flood while the totem choice was open – the global `MouseIsOver` doesn't exist on 12.x clients; uses `frame:IsMouseOver()` now
