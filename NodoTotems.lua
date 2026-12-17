@@ -6,7 +6,7 @@
 local ADDON = ...
 local db, opt
 
-local DEFAULTS = { icon = 30, scale = 1.0, alpha = 0.8, hideBlizzard = true, flyoutPos = 4 }
+local DEFAULTS = { icon = 30, scale = 1.0, alpha = 0.8, hideBlizzard = true, flyoutPos = 4, maxRank = true }
 -- flyoutPos: 1 = at the cursor, 2 = above/below the window, 3 = beside the window, 4 = below the cursor (default)
 
 local CALLS     = TOTEM_MULTI_CAST_SUMMON_SPELLS or { 66842, 66843, 66844 }
@@ -175,6 +175,8 @@ local rows = {}
 local flyout -- forward
 local refreshIcons -- forward
 local refreshCooldownsProxy -- forward
+local upgradesList = {}
+local function upgradesProxy() return upgradesList end
 local function refreshIconsProxy() if refreshIcons then refreshIcons() end end
 
 local function setTooltip(owner, fn)
@@ -292,11 +294,15 @@ for page = 1, #CALLS do
   radio:Hide()
   radio:SetID(page)
   radio:SetAttribute("callspell", CALLS[page])
+  radio:SetAttribute("callname", spellName(CALLS[page]) or "")
   radio:SetFrameRef("cast", castBtn)
   radio:SetFrameRef("owner", selector)
   radio:SetAttribute("_onclick", [=[
-    self:GetFrameRef("cast"):SetAttribute("spell", self:GetAttribute("callspell"))
-    self:GetFrameRef("owner"):SetAttribute("selected", self:GetID())
+    local cast, owner = self:GetFrameRef("cast"), self:GetFrameRef("owner")
+    cast:SetAttribute("spell", self:GetAttribute("callspell"))
+    -- used while a rank upgrade is pending (cast button is then a macro, see applyUpgrades)
+    cast:SetAttribute("macrotext", (owner:GetAttribute("upgrade") or "") .. "/cast " .. self:GetAttribute("callname"))
+    owner:SetAttribute("selected", self:GetID())
   ]=])
   radio:HookScript("OnClick", function() C_Timer.After(0, refreshIconsProxy) end)
   radio:SetChecked(false)
@@ -353,6 +359,11 @@ for page = 1, #CALLS do
     setTooltip(b, function(self)
       local action = actionFor(self.page, self.slot)
       if HasAction(action) then GameTooltip:SetAction(action) else GameTooltip:SetText(EMPTY_SLOT or "Empty") end
+      for _, u in ipairs(upgradesProxy()) do
+        if u.action == action then
+          GameTooltip:AddLine("Higher rank known - applied with the next call", 1, 0.5, 0.1)
+        end
+      end
       GameTooltip:AddLine("Right-click: choose totem", 0.6, 0.6, 0.6)
     end)
     row.slots[i] = b
@@ -549,6 +560,136 @@ end
 prepareFlyoutAttributesProxy = prepareFlyoutAttributes
 
 ---------------------------------------------------------------------------
+-- Highest rank: a totem slot keeps the exact spell (rank) it was set to, so a newly
+-- learned rank is not used until the slot is set again. Setting a slot
+-- (SetMultiCastSpell) is protected; only a "multispell" secure button on a click may
+-- do it. So, out of combat, outdated slots are prepared on hidden multispell buttons,
+-- and the next cast of a call (its button or key binding) clicks them first via a
+-- secure macro, then casts the call. Without a pending upgrade everything stays a
+-- plain spell cast.
+---------------------------------------------------------------------------
+local MAX_UPGRADES = #CALLS * PER_PAGE
+local UPGRADES_PER_CAST = 4
+local upgradeBtns = {}
+for i = 1, MAX_UPGRADES do
+  local b = CreateFrame("Button", "NTUp" .. i, UIParent, "SecureActionButtonTemplate")
+  b:RegisterForClicks("AnyDown", "AnyUp")
+  b:SetAttribute("type", "multispell")
+  b:Hide()
+  upgradeBtns[i] = b
+end
+local upgrades = upgradesList -- pending: { page, slot, action, from, to }
+local announced = {}      -- "action:to" already reported in chat
+
+local function rankOf(id)
+  local sub
+  if C_Spell and C_Spell.GetSpellSubtext then sub = C_Spell.GetSpellSubtext(id)
+  elseif GetSpellSubtext then sub = GetSpellSubtext(id) end
+  if type(sub) ~= "string" then return 0 end
+  return tonumber(sub:match("(%d+)")) or 0
+end
+
+local function isSecret(v) return issecretvalue and issecretvalue(v) or false end
+
+-- spell id in an action slot, or nil (empty, not a spell, or not readable)
+local function actionSpell(action)
+  if not HasAction(action) then return nil end
+  local kind, id
+  if C_ActionBar and C_ActionBar.GetActionInfo then kind, id = C_ActionBar.GetActionInfo(action)
+  elseif GetActionInfo then kind, id = GetActionInfo(action) end
+  if isSecret(kind) or isSecret(id) then return nil end
+  if kind == "spell" and type(id) == "number" then return id end
+  return nil
+end
+
+-- highest known rank of the same totem: from the slot's totem list and the spell book
+local function highestRank(id, slot)
+  local name = spellName(id)
+  if not name then return id end
+  local best, bestRank = id, rankOf(id)
+  local function consider(c)
+    if c and c ~= best and spellName(c) == name and spellKnown(c) then
+      local r = rankOf(c)
+      if r > bestRank then best, bestRank = c, r end
+    end
+  end
+  for _, c in ipairs({ GetMultiCastTotemSpells(slot) }) do consider(c) end
+  forEachBookSpell(function(c, n) if n == name then consider(c) end end)
+  return best
+end
+
+local function rankText(id)
+  local r = rankOf(id)
+  return r > 0 and ("Rank " .. r) or "?"
+end
+
+local function findUpgrades()
+  wipe(upgrades)
+  if not opt.maxRank then return end
+  for page in ipairs(CALLS) do
+    if spellKnown(CALLS[page]) then
+      for _, slot in ipairs(SLOTS) do
+        local action = actionFor(page, slot)
+        local id = actionSpell(action)
+        if id then
+          local best = highestRank(id, slot)
+          if best ~= id then
+            upgrades[#upgrades + 1] = { page = page, slot = slot, action = action, from = id, to = best }
+          end
+        end
+      end
+    end
+  end
+end
+
+-- out of combat: prepare the hidden buttons and switch the call buttons to the macro
+local function applyUpgrades()
+  if InCombatLockdown() then pendingUpdate = true; return end
+  findUpgrades()
+  local lines = {}
+  for i, b in ipairs(upgradeBtns) do
+    -- a macro holds at most 255 characters: up to 4 slots per cast, the rest with the next one
+    local u = i <= UPGRADES_PER_CAST and upgrades[i]
+    if u then
+      b:SetAttribute("action", u.action)
+      b:SetAttribute("spell", u.to)
+      -- both a press and a release: the secure button acts on one of them, depending on
+      -- the "cast on key down" setting; setting a slot twice does no harm
+      lines[#lines + 1] = "/click NTUp" .. i .. " LeftButton 1"
+      lines[#lines + 1] = "/click NTUp" .. i .. " LeftButton 0"
+    else
+      b:SetAttribute("action", nil); b:SetAttribute("spell", nil)
+    end
+  end
+  local prefix = #lines > 0 and (table.concat(lines, "\n") .. "\n") or ""
+  selector:SetAttribute("upgrade", prefix)
+  local pending = #upgrades > 0
+  for page, row in ipairs(rows) do
+    local name = spellName(CALLS[page]) or ""
+    row.radio:SetAttribute("callname", name)
+    if pending then
+      row.call:SetAttribute("type1", "macro")
+      row.call:SetAttribute("macrotext1", prefix .. "/cast " .. name)
+    else
+      row.call:SetAttribute("type1", "spell")
+      row.call:SetAttribute("macrotext1", nil)
+    end
+  end
+  local sel = selector:GetAttribute("selected") or (db and db.selected) or 1
+  castBtn:SetAttribute("macrotext", prefix .. "/cast " .. (spellName(CALLS[sel]) or ""))
+  castBtn:SetAttribute("type", pending and "macro" or "spell")
+
+  for _, u in ipairs(upgrades) do
+    local key = u.action .. ":" .. u.to
+    if not announced[key] then
+      announced[key] = true
+      msg(format("%s in %s: %s -> %s, applied with your next totem call.", spellName(u.to) or "?",
+        spellName(CALLS[u.page]) or "?", rankText(u.from), rankText(u.to)))
+    end
+  end
+end
+
+---------------------------------------------------------------------------
 -- Refresh: icons/selection (always), layout/attributes (out of combat)
 ---------------------------------------------------------------------------
 local function selectedPage() return selector:GetAttribute("selected") or db.selected or 1 end
@@ -652,6 +793,7 @@ local function doLayout()
   end
   f:SetSize(math.max(width, 190), -y + 6)
   prepareFlyoutAttributes()
+  applyUpgrades()
   refreshIcons()
 end
 
@@ -724,6 +866,8 @@ local function registerSettings()
 
   Settings.CreateCheckbox(category, add("hideBlizzard", "Hide Blizzard Totem Bar", Settings.VarType.Boolean),
     "Hides Blizzard's own totem bar while NodoTotems is active.")
+  Settings.CreateCheckbox(category, add("maxRank", "Always Use Highest Totem Rank", Settings.VarType.Boolean),
+    "When you know a higher rank of a totem in one of your calls, it is put into the call with your next cast of that call.")
 
   local function flyoutOptions()
     local c = Settings.CreateControlTextContainer()
@@ -852,6 +996,11 @@ ev:SetScript("OnEvent", function(_, event, arg)
 
   elseif event == "ACTIONBAR_SLOT_CHANGED" then
     refreshIcons()
+    -- a totem slot was set (e.g. by an upgrade): recheck once the burst of changes is over
+    if not ev.upgradeTimer then
+      ev.upgradeTimer = true
+      C_Timer.After(0.2, function() ev.upgradeTimer = nil; applyUpgrades() end)
+    end
 
   elseif event == "SPELL_UPDATE_COOLDOWN" or event == "ACTIONBAR_UPDATE_COOLDOWN" then
     refreshCooldowns()
@@ -934,6 +1083,10 @@ local function debugDump()
     try("GetMultiCastTotemSpells(" .. slot .. ")", GetMultiCastTotemSpells, slot)
     local action = actionFor(1, slot)
     try("  action " .. action .. " texture", GetActionTexture, action)
+    if GetActionInfo then try("  action " .. action .. " info", GetActionInfo, action) end
+    local id = actionSpell(action)
+    if id then out[#out + 1] = "  spell " .. id .. " " .. tostring(spellName(id)) .. " " .. rankText(id)
+      .. " -> highest " .. tostring(highestRank(id, slot)) end
   end
   try("Blizzard bar numActiveSlots", function() return MultiCastActionBarFrame and MultiCastActionBarFrame.numActiveSlots end)
   for page, row in ipairs(rows) do
@@ -944,6 +1097,7 @@ local function debugDump()
   forEachBookSpell(function(id, name)
     if name:lower():find("totem") or name:lower():find("projec") then out[#out + 1] = "  book: " .. id .. " " .. name end
   end)
+  out[#out + 1] = "pending rank upgrades: " .. #upgrades
   out[#out + 1] = "last layout error: " .. tostring(lastError)
   out[#out + 1] = "selected=" .. tostring(selectedPage()) .. ", cast spell=" .. tostring(castBtn:GetAttribute("spell"))
     .. ", projection=" .. tostring(projectionBtn:GetAttribute("spell"))

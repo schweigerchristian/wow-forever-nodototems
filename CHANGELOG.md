@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 – 2026-12-18
+
+- Always the highest totem rank: when you know a higher rank of a totem that sits in one of your calls (e.g. Grace of Air Totem Rank 1 after learning Rank 3), NodoTotems puts it into the call with your next cast of a totem call (button or key binding) and tells you in chat. Up to 4 slots per cast, the rest with the next one
+- New option "Always Use Highest Totem Rank" (on by default)
+- /nto debug shows each slot's spell, rank and highest known rank
+
 ## 1.6.0 – 2026-12-17
 
 - Cooldowns on every icon (calls, totem slots, totem choice): the icon darkens and fills up again clockwise like a clock, as on Blizzard's action bars; countdown numbers follow the game setting "Show cooldown numbers"
