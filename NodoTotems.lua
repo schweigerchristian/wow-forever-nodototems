@@ -174,6 +174,7 @@ local selector = CreateFrame("Frame", "NodoTotemsSelector", UIParent, "SecureHan
 local rows = {}
 local flyout -- forward
 local refreshIcons -- forward
+local refreshCooldownsProxy -- forward
 local function refreshIconsProxy() if refreshIcons then refreshIcons() end end
 
 local function setTooltip(owner, fn)
@@ -224,6 +225,53 @@ local function iconTexture(btn)
   btn:HookScript("PreClick", function(self, _, down) setPressed(self, down) end)
   btn:HookScript("OnMouseUp", function(self) setPressed(self, false) end)
   btn:HookScript("OnHide", function(self) self.press:Hide() end)
+
+  -- cooldown: the icon darkens and fills up again clockwise, like Blizzard's action buttons
+  btn.cooldown = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
+  btn.cooldown:SetAllPoints(btn.icon)
+  btn.cooldown:SetDrawEdge(false)
+end
+
+-- Cooldown of an action slot or a spell onto a button's cooldown frame. On 12.x clients the
+-- start/duration values can be secret for addons; the game passes them through Duration
+-- objects, which the cooldown frame accepts. Older clients get the plain values.
+-- No arithmetic or comparison on the values here, so secret values never cause an error.
+local function setCooldown(btn, action, spellID)
+  local cd = btn and btn.cooldown
+  if not cd then return end
+  if not (action or spellID) then cd:Clear(); return end
+  if cd.SetCooldownFromDurationObject then
+    local dur
+    if action and C_ActionBar and C_ActionBar.GetActionCooldownDuration then
+      dur = C_ActionBar.GetActionCooldownDuration(action)
+    elseif spellID and C_Spell and C_Spell.GetSpellCooldownDuration then
+      dur = C_Spell.GetSpellCooldownDuration(spellID)
+    end
+    if dur then
+      if pcall(cd.SetCooldownFromDurationObject, cd, dur) then return end
+    end
+  end
+  local start, duration, modRate
+  if action then
+    if C_ActionBar and C_ActionBar.GetActionCooldown then
+      local info = C_ActionBar.GetActionCooldown(action)
+      if info then start, duration, modRate = info.startTime, info.duration, info.modRate end
+    elseif GetActionCooldown then
+      start, duration, _, modRate = GetActionCooldown(action)
+    end
+  else
+    if C_Spell and C_Spell.GetSpellCooldown then
+      local info = C_Spell.GetSpellCooldown(spellID)
+      if info then start, duration, modRate = info.startTime, info.duration, info.modRate end
+    elseif GetSpellCooldown then
+      start, duration, _, modRate = GetSpellCooldown(spellID)
+    end
+  end
+  if start and duration then
+    if not pcall(cd.SetCooldown, cd, start, duration, modRate) then cd:Clear() end
+  else
+    cd:Clear()
+  end
 end
 
 for page = 1, #CALLS do
@@ -263,7 +311,11 @@ for page = 1, #CALLS do
   call:SetAttribute("clickbutton2", radio)
   iconTexture(call)
   call.icon:SetTexture(spellIcon(CALLS[page]))
-  call.hotkey = call:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
+  -- key label above the cooldown swipe (the swipe is a child frame and covers the button's own textures)
+  call.overlay = CreateFrame("Frame", nil, call)
+  call.overlay:SetAllPoints()
+  call.overlay:SetFrameLevel(call.cooldown:GetFrameLevel() + 1)
+  call.hotkey = call.overlay:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmallGray")
   call.hotkey:SetPoint("TOPRIGHT", -1, -2)
   call.hotkey:SetJustifyH("RIGHT")
   -- selected call: gold border like an active stance/aura, plus the gold bar at the row start
@@ -459,6 +511,7 @@ local function flyoutVisuals()
 end
 flyout:HookScript("OnAttributeChanged", function(_, name) if name == "ownerslot" then flyoutVisuals() end end)
 flyout:HookScript("OnShow", flyoutVisuals)
+flyout:HookScript("OnShow", function() if refreshCooldownsProxy then refreshCooldownsProxy() end end)
 flyout:HookScript("OnHide", flyoutVisuals)
 
 -- out of combat only: close an untouched panel after a few seconds
@@ -500,6 +553,24 @@ prepareFlyoutAttributesProxy = prepareFlyoutAttributes
 ---------------------------------------------------------------------------
 local function selectedPage() return selector:GetAttribute("selected") or db.selected or 1 end
 
+-- cooldowns of calls, totem slots and the open totem choice (textures only, fine in combat)
+local function refreshCooldowns()
+  for page, row in ipairs(rows) do
+    setCooldown(row.call, nil, CALLS[page])
+    for _, b in ipairs(row.slots) do
+      local action = actionFor(page, b.slot)
+      setCooldown(b, HasAction(action) and action or nil)
+    end
+  end
+  if flyout:IsShown() then
+    for _, b in ipairs(flyout.buttons) do
+      local id = tonumber(b:GetAttribute("spell"))
+      setCooldown(b, nil, (id and id > 0) and id or nil)
+    end
+  end
+end
+refreshCooldownsProxy = refreshCooldowns
+
 function refreshIcons()
   local sel = selectedPage()
   for page, row in ipairs(rows) do
@@ -517,6 +588,7 @@ function refreshIcons()
     end
   end
   title:SetText(spellName(CALLS[sel]) or "NodoTotems")
+  refreshCooldownsProxy()
 end
 
 local lastError
@@ -734,6 +806,8 @@ ev:RegisterEvent("UPDATE_MULTI_CAST_ACTIONBAR")
 ev:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
 ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 ev:RegisterEvent("UPDATE_BINDINGS")
+ev:RegisterEvent("SPELL_UPDATE_COOLDOWN")
+ev:RegisterEvent("ACTIONBAR_UPDATE_COOLDOWN")
 
 ev:SetScript("OnEvent", function(_, event, arg)
   if event == "ADDON_LOADED" and arg == ADDON then
@@ -778,6 +852,9 @@ ev:SetScript("OnEvent", function(_, event, arg)
 
   elseif event == "ACTIONBAR_SLOT_CHANGED" then
     refreshIcons()
+
+  elseif event == "SPELL_UPDATE_COOLDOWN" or event == "ACTIONBAR_UPDATE_COOLDOWN" then
+    refreshCooldowns()
   end
 end)
 

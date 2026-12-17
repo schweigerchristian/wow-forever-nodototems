@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0 – 2026-12-17
+
+- Cooldowns on every icon (calls, totem slots, totem choice): the icon darkens and fills up again clockwise like a clock, as on Blizzard's action bars; countdown numbers follow the game setting "Show cooldown numbers"
+
 ## 1.5.1 – 2026-11-29
 
 - The other calls are no longer dimmed; the active row is marked by the gold border and a wider gold bar at the start of the row
